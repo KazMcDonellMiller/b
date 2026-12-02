@@ -11,10 +11,12 @@
     align-items: center; flex-wrap: wrap; border-bottom: 2px solid #444;
   }
   .input-group { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: bold; }
-  input { 
-    font-size: 20px; padding: 8px 12px; width: 170px; border-radius: 6px; 
+  input, select { 
+    font-size: 20px; padding: 8px 12px; border-radius: 6px; 
     border: 1px solid #666; background: #121212; color: #00ffcc; font-family: monospace;
   }
+  input { width: 170px; }
+  select { font-family: system-ui, -apple-system, sans-serif; cursor: pointer; }
   button { 
     font-size: 20px; padding: 8px 24px; border-radius: 6px; border: none; 
     background: #0078d4; color: #fff; font-weight: bold; cursor: pointer;
@@ -48,6 +50,13 @@
       <label>顏色 3:</label>
       <input type="text" id="c3" value="59 6A CB" oninput="render()">
     </div>
+    <div class="input-group">
+      <label>標準:</label>
+      <select id="std" onchange="render()">
+        <option value="601">BT.601</option>
+        <option value="709">BT.709</option>
+      </select>
+    </div>
     <button onclick="render()">更新畫面</button>
   </div>
 
@@ -58,27 +67,42 @@
   </div>
 
   <script>
-    function yuvHexToRgb(hexStr) {
+    function yuvHexToRgb(hexStr, std) {
       const clean = hexStr.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
       if (clean.length < 6) return null;
       const y = parseInt(clean.slice(0, 2), 16);
       const u = parseInt(clean.slice(2, 4), 16);
       const v = parseInt(clean.slice(4, 6), 16);
 
-      // BT.601 Limited Range (16-235)
       const c = y - 16, d = u - 128, e = v - 128;
-      const r = Math.max(0, Math.min(255, (298 * c + 409 * e + 128) >> 8));
-      const g = Math.max(0, Math.min(255, (298 * c - 100 * d - 208 * e + 128) >> 8));
-      const b = Math.max(0, Math.min(255, (298 * c + 516 * d + 128) >> 8));
+      let r, g, b;
+
+      if (std === '709') {
+        // BT.709 Limited Range (16-235)
+        r = (298 * c + 459 * e + 128) >> 8;
+        g = (298 * c - 55 * d - 136 * e + 128) >> 8;
+        b = (298 * c + 541 * d + 128) >> 8;
+      } else {
+        // BT.601 Limited Range (16-235)
+        r = (298 * c + 409 * e + 128) >> 8;
+        g = (298 * c - 100 * d - 208 * e + 128) >> 8;
+        b = (298 * c + 516 * d + 128) >> 8;
+      }
+
+      r = Math.max(0, Math.min(255, r));
+      g = Math.max(0, Math.min(255, g));
+      b = Math.max(0, Math.min(255, b));
+
       return { y, u, v, r, g, b, hex: `${clean.slice(0,2)} ${clean.slice(2,4)} ${clean.slice(4,6)}`.toUpperCase() };
     }
 
     function render() {
+      const std = document.getElementById('std').value;
       for (let i = 1; i <= 3; i++) {
         const val = document.getElementById('c' + i).value;
         const panel = document.getElementById('p' + i);
         const label = document.getElementById('t' + i);
-        const res = yuvHexToRgb(val);
+        const res = yuvHexToRgb(val, std);
 
         if (res) {
           panel.style.backgroundColor = `rgb(${res.r}, ${res.g}, ${res.b})`;
