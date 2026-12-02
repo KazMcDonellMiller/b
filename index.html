@@ -38,15 +38,15 @@
   <div class="toolbar">
     <div class="input-group">
       <label>顏色 1:</label>
-      <input type="text" id="c1" value="EB 80 80" oninput="render()">
+      <input type="text" id="c1" value="5D 76 48" oninput="render()">
     </div>
     <div class="input-group">
       <label>顏色 2:</label>
-      <input type="text" id="c2" value="51 5A F0" oninput="render()">
+      <input type="text" id="c2" value="E5 83 7D" oninput="render()">
     </div>
     <div class="input-group">
       <label>顏色 3:</label>
-      <input type="text" id="c3" value="91 36 22" oninput="render()">
+      <input type="text" id="c3" value="59 6A CB" oninput="render()">
     </div>
     <button onclick="render()">更新畫面</button>
   </div>
@@ -85,7 +85,7 @@
           label.innerHTML = `YUV Hex: ${res.hex}`;
         } else {
           panel.style.backgroundColor = '#333';
-          label.innerHTML = '請輸入 3 Bytes Hex<br>(例如: EB 80 80)';
+          label.innerHTML = '請輸入 3 Bytes Hex<br>(例如: 5D 76 48)';
         }
       }
     }
