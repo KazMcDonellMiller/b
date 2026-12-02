@@ -2,27 +2,40 @@
 <html lang="zh-TW">
 <head>
 <meta charset="utf-8">
-<title>J 的 3色 YUV Hex 滿版對比產生器</title>
+<title>J 的 3色 YUV / RGB 上下滿版對比產生器</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   body { display: flex; flex-direction: column; height: 100vh; background: #1e1e1e; color: #fff; }
   .toolbar { 
-    display: flex; gap: 20px; padding: 18px 24px; background: #2b2b2b; 
+    display: flex; gap: 12px; padding: 12px 20px; background: #2b2b2b; 
     align-items: center; flex-wrap: wrap; border-bottom: 2px solid #444;
   }
-  .input-group { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: bold; }
+  .toolbar.bottom { border-bottom: none; border-top: 2px solid #444; }
+  .tag {
+    font-size: 17px; font-weight: bold; padding: 4px 10px; border-radius: 4px;
+    background: #0078d4; color: #fff;
+  }
+  .tag.rgb { background: #d83b01; }
+  .input-group { display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: bold; }
   input, select { 
-    font-size: 20px; padding: 8px 12px; border-radius: 6px; 
+    font-size: 18px; padding: 6px 10px; border-radius: 6px; 
     border: 1px solid #666; background: #121212; color: #00ffcc; font-family: monospace;
   }
-  input { width: 170px; }
+  input { width: 140px; }
   select { font-family: system-ui, -apple-system, sans-serif; cursor: pointer; }
-  button { 
-    font-size: 20px; padding: 8px 24px; border-radius: 6px; border: none; 
-    background: #0078d4; color: #fff; font-weight: bold; cursor: pointer;
+  button {
+    font-size: 17px; padding: 7px 16px; border-radius: 6px; border: 1px solid #666;
+    color: #fff; font-weight: bold; cursor: pointer; white-space: nowrap;
   }
-  button:hover { background: #005a9e; }
-  .container { display: flex; flex: 1; width: 100%; height: 100%; }
+  button.sync-down { background: #0078d4; border-color: #3aa0f3; }
+  button.sync-down:hover { background: #005a9e; }
+  button.sync-up { background: #d83b01; border-color: #ff6b35; }
+  button.sync-up:hover { background: #a82e00; }
+
+  .main-area { display: flex; flex-direction: column; flex: 1; width: 100%; }
+  .row { display: flex; flex: 1; width: 100%; }
+  .row.top { border-bottom: 3px solid rgba(255, 255, 255, 0.35); }
+  
   .panel { 
     flex: 1; display: flex; flex-direction: column; justify-content: center; 
     align-items: center; border-right: 2px solid rgba(255,255,255,0.2);
@@ -30,86 +43,199 @@
   }
   .panel:last-child { border-right: none; }
   .label { 
-    font-size: 28px; font-weight: bold; padding: 12px 20px; border-radius: 10px;
-    background: rgba(0, 0, 0, 0.55); color: #fff; text-align: center; line-height: 1.5;
+    font-size: 24px; font-weight: bold; padding: 10px 18px; border-radius: 8px;
+    background: rgba(0, 0, 0, 0.55); color: #fff; text-align: center; line-height: 1.4;
   }
 </style>
 </head>
 <body>
 
+  <!-- 上方工具列：輸入 YUV -->
   <div class="toolbar">
+    <span class="tag">上方 YUV</span>
     <div class="input-group">
-      <label>顏色 1:</label>
-      <input type="text" id="c1" value="5D 76 48" oninput="render()">
+      <label>色 1:</label>
+      <input type="text" id="y1" value="5D 76 48" oninput="render()">
     </div>
     <div class="input-group">
-      <label>顏色 2:</label>
-      <input type="text" id="c2" value="E5 83 7D" oninput="render()">
+      <label>色 2:</label>
+      <input type="text" id="y2" value="E5 83 7D" oninput="render()">
     </div>
     <div class="input-group">
-      <label>顏色 3:</label>
-      <input type="text" id="c3" value="59 6A CB" oninput="render()">
+      <label>色 3:</label>
+      <input type="text" id="y3" value="59 6A CB" oninput="render()">
     </div>
     <div class="input-group">
-      <label>標準:</label>
       <select id="std" onchange="render()">
         <option value="601">BT.601</option>
         <option value="709">BT.709</option>
       </select>
+      <select id="rng" onchange="render()">
+        <option value="limited">Limited (16-235)</option>
+        <option value="full">Full (0-255)</option>
+      </select>
     </div>
-    <button onclick="render()">更新畫面</button>
+    <button class="sync-down" onclick="syncYuvToRgb()">↓ YUV to RGB</button>
   </div>
 
-  <div class="container">
-    <div class="panel" id="p1"><div class="label" id="t1"></div></div>
-    <div class="panel" id="p2"><div class="label" id="t2"></div></div>
-    <div class="panel" id="p3"><div class="label" id="t3"></div></div>
+  <!-- 中央上下雙層滿版色塊 -->
+  <div class="main-area">
+    <div class="row top">
+      <div class="panel" id="yp1"><div class="label" id="yt1"></div></div>
+      <div class="panel" id="yp2"><div class="label" id="yt2"></div></div>
+      <div class="panel" id="yp3"><div class="label" id="yt3"></div></div>
+    </div>
+    <div class="row">
+      <div class="panel" id="rp1"><div class="label" id="rt1"></div></div>
+      <div class="panel" id="rp2"><div class="label" id="rt2"></div></div>
+      <div class="panel" id="rp3"><div class="label" id="rt3"></div></div>
+    </div>
+  </div>
+
+  <!-- 下方工具列：輸入 RGB -->
+  <div class="toolbar bottom">
+    <span class="tag rgb">下方 RGB</span>
+    <div class="input-group">
+      <label>色 1:</label>
+      <input type="text" id="r1" value="00 92 46" oninput="render()">
+    </div>
+    <div class="input-group">
+      <label>色 2:</label>
+      <input type="text" id="r2" value="FF FF FF" oninput="render()">
+    </div>
+    <div class="input-group">
+      <label>色 3:</label>
+      <input type="text" id="r3" value="CE 2B 37" oninput="render()">
+    </div>
+    <button class="sync-up" onclick="syncRgbToYuv()">↑ RGB to YUV</button>
   </div>
 
   <script>
-    function yuvHexToRgb(hexStr, std) {
+    function clamp(val) {
+      return Math.max(0, Math.min(255, Math.round(val)));
+    }
+
+    function toHex3(a, b, c) {
+      return [a, b, c].map(v => clamp(v).toString(16).padStart(2, '0')).join(' ').toUpperCase();
+    }
+
+    function parseHex3(hexStr) {
       const clean = hexStr.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
       if (clean.length < 6) return null;
-      const y = parseInt(clean.slice(0, 2), 16);
-      const u = parseInt(clean.slice(2, 4), 16);
-      const v = parseInt(clean.slice(4, 6), 16);
+      return {
+        b1: parseInt(clean.slice(0, 2), 16),
+        b2: parseInt(clean.slice(2, 4), 16),
+        b3: parseInt(clean.slice(4, 6), 16),
+        hex: `${clean.slice(0,2)} ${clean.slice(2,4)} ${clean.slice(4,6)}`.toUpperCase()
+      };
+    }
 
-      const c = y - 16, d = u - 128, e = v - 128;
+    function yuvToRgb(y, u, v, std, rng) {
       let r, g, b;
-
-      if (std === '709') {
-        // BT.709 Limited Range (16-235)
-        r = (298 * c + 459 * e + 128) >> 8;
-        g = (298 * c - 55 * d - 136 * e + 128) >> 8;
-        b = (298 * c + 541 * d + 128) >> 8;
+      if (rng === 'limited') {
+        const c = y - 16, d = u - 128, e = v - 128;
+        if (std === '709') {
+          r = 1.164383 * c + 1.792741 * e;
+          g = 1.164383 * c - 0.213249 * d - 0.532909 * e;
+          b = 1.164383 * c + 2.112402 * d;
+        } else {
+          r = 1.164383 * c + 1.596027 * e;
+          g = 1.164383 * c - 0.391762 * d - 0.812968 * e;
+          b = 1.164383 * c + 2.017232 * d;
+        }
       } else {
-        // BT.601 Limited Range (16-235)
-        r = (298 * c + 409 * e + 128) >> 8;
-        g = (298 * c - 100 * d - 208 * e + 128) >> 8;
-        b = (298 * c + 516 * d + 128) >> 8;
+        const d = u - 128, e = v - 128;
+        if (std === '709') {
+          r = y + 1.5748 * e;
+          g = y - 0.187324 * d - 0.468124 * e;
+          b = y + 1.8556 * d;
+        } else {
+          r = y + 1.402 * e;
+          g = y - 0.344136 * d - 0.714136 * e;
+          b = y + 1.772 * d;
+        }
       }
+      return [clamp(r), clamp(g), clamp(b)];
+    }
 
-      r = Math.max(0, Math.min(255, r));
-      g = Math.max(0, Math.min(255, g));
-      b = Math.max(0, Math.min(255, b));
+    function rgbToYuv(r, g, b, std, rng) {
+      let y, u, v;
+      if (rng === 'limited') {
+        if (std === '709') {
+          y = 16 + 0.182586 * r + 0.614231 * g + 0.062007 * b;
+          u = 128 - 0.100644 * r - 0.338572 * g + 0.439216 * b;
+          v = 128 + 0.439216 * r - 0.398942 * g - 0.040274 * b;
+        } else {
+          y = 16 + 0.256788 * r + 0.504129 * g + 0.097906 * b;
+          u = 128 - 0.148223 * r - 0.290993 * g + 0.439216 * b;
+          v = 128 + 0.439216 * r - 0.367788 * g - 0.071427 * b;
+        }
+      } else {
+        if (std === '709') {
+          y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          u = 128 - 0.114572 * r - 0.385428 * g + 0.5 * b;
+          v = 128 + 0.5 * r - 0.454153 * g - 0.045847 * b;
+        } else {
+          y = 0.299 * r + 0.587 * g + 0.114 * b;
+          u = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          v = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+        }
+      }
+      return [clamp(y), clamp(u), clamp(v)];
+    }
 
-      return { y, u, v, r, g, b, hex: `${clean.slice(0,2)} ${clean.slice(2,4)} ${clean.slice(4,6)}`.toUpperCase() };
+    function syncYuvToRgb() {
+      const std = document.getElementById('std').value;
+      const rng = document.getElementById('rng').value;
+      for (let i = 1; i <= 3; i++) {
+        const yData = parseHex3(document.getElementById('y' + i).value);
+        if (yData) {
+          const [r, g, b] = yuvToRgb(yData.b1, yData.b2, yData.b3, std, rng);
+          document.getElementById('r' + i).value = toHex3(r, g, b);
+        }
+      }
+      render();
+    }
+
+    function syncRgbToYuv() {
+      const std = document.getElementById('std').value;
+      const rng = document.getElementById('rng').value;
+      for (let i = 1; i <= 3; i++) {
+        const rData = parseHex3(document.getElementById('r' + i).value);
+        if (rData) {
+          const [y, u, v] = rgbToYuv(rData.b1, rData.b2, rData.b3, std, rng);
+          document.getElementById('y' + i).value = toHex3(y, u, v);
+        }
+      }
+      render();
     }
 
     function render() {
       const std = document.getElementById('std').value;
-      for (let i = 1; i <= 3; i++) {
-        const val = document.getElementById('c' + i).value;
-        const panel = document.getElementById('p' + i);
-        const label = document.getElementById('t' + i);
-        const res = yuvHexToRgb(val, std);
+      const rng = document.getElementById('rng').value;
 
-        if (res) {
-          panel.style.backgroundColor = `rgb(${res.r}, ${res.g}, ${res.b})`;
-          label.innerHTML = `YUV Hex: ${res.hex}`;
+      for (let i = 1; i <= 3; i++) {
+        const yData = parseHex3(document.getElementById('y' + i).value);
+        const yPanel = document.getElementById('yp' + i);
+        const yLabel = document.getElementById('yt' + i);
+        if (yData) {
+          const [r, g, b] = yuvToRgb(yData.b1, yData.b2, yData.b3, std, rng);
+          yPanel.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+          yLabel.innerHTML = `YUV: ${yData.hex}`;
         } else {
-          panel.style.backgroundColor = '#333';
-          label.innerHTML = '請輸入 3 Bytes Hex<br>(例如: 5D 76 48)';
+          yPanel.style.backgroundColor = '#333';
+          yLabel.innerHTML = '請輸入 3 Bytes Hex';
+        }
+
+        const rData = parseHex3(document.getElementById('r' + i).value);
+        const rPanel = document.getElementById('rp' + i);
+        const rLabel = document.getElementById('rt' + i);
+        if (rData) {
+          rPanel.style.backgroundColor = `rgb(${rData.b1}, ${rData.b2}, ${rData.b3})`;
+          rLabel.innerHTML = `RGB: ${rData.hex}`;
+        } else {
+          rPanel.style.backgroundColor = '#333';
+          rLabel.innerHTML = '請輸入 3 Bytes Hex';
         }
       }
     }
