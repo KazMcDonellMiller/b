@@ -1,58 +1,95 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>YUV Hex Picture Generator</title></head>
-<body style="font-family: sans-serif; padding: 20px;">
-  <h3>YUV Hex 圖片產生器 (BT.601)</h3>
-  寬度: <input type="number" id="w" value="4" style="width:60px">
-  高度: <input type="number" id="h" value="4" style="width:60px">
-  格式: 
-  <select id="fmt">
-    <option value="yuv444">YUV444 (Packed: Y U V)</option>
-    <option value="yuyv">YUYV / YUY2 (4:2:2)</option>
-    <option value="i420">I420 / YUV420p (Planar)</option>
-  </select>
-  <button onclick="render()">產生圖片</button><br><br>
-  <textarea id="hex" rows="6" cols="60" placeholder="貼上 YUV Hex，例如: EB 80 80 51 5A F0 ..."></textarea><br><br>
-  <canvas id="cv" style="border:1px solid #000; width: 256px; height: 256px; image-rendering: pixelated;"></canvas>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>3色 YUV Hex 滿版對比產生器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100vh; background: #1e1e1e; color: #fff; }
+  .toolbar { 
+    display: flex; gap: 20px; padding: 18px 24px; background: #2b2b2b; 
+    align-items: center; flex-wrap: wrap; border-bottom: 2px solid #444;
+  }
+  .input-group { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: bold; }
+  input { 
+    font-size: 20px; padding: 8px 12px; width: 170px; border-radius: 6px; 
+    border: 1px solid #666; background: #121212; color: #00ffcc; font-family: monospace;
+  }
+  button { 
+    font-size: 20px; padding: 8px 24px; border-radius: 6px; border: none; 
+    background: #0078d4; color: #fff; font-weight: bold; cursor: pointer;
+  }
+  button:hover { background: #005a9e; }
+  .container { display: flex; flex: 1; width: 100%; height: 100%; }
+  .panel { 
+    flex: 1; display: flex; flex-direction: column; justify-content: center; 
+    align-items: center; border-right: 2px solid rgba(255,255,255,0.2);
+    transition: background-color 0.15s ease;
+  }
+  .panel:last-child { border-right: none; }
+  .label { 
+    font-size: 28px; font-weight: bold; padding: 12px 20px; border-radius: 10px;
+    background: rgba(0, 0, 0, 0.55); color: #fff; text-align: center; line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="input-group">
+      <label>顏色 1:</label>
+      <input type="text" id="c1" value="EB 80 80" oninput="render()">
+    </div>
+    <div class="input-group">
+      <label>顏色 2:</label>
+      <input type="text" id="c2" value="51 5A F0" oninput="render()">
+    </div>
+    <div class="input-group">
+      <label>顏色 3:</label>
+      <input type="text" id="c3" value="91 36 22" oninput="render()">
+    </div>
+    <button onclick="render()">更新畫面</button>
+  </div>
+
+  <div class="container">
+    <div class="panel" id="p1"><div class="label" id="t1"></div></div>
+    <div class="panel" id="p2"><div class="label" id="t2"></div></div>
+    <div class="panel" id="p3"><div class="label" id="t3"></div></div>
+  </div>
 
   <script>
-    function yuv2rgb(y, u, v) {
-      let c = y - 16, d = u - 128, e = v - 128;
-      let r = Math.max(0, Math.min(255, (298 * c + 409 * e + 128) >> 8));
-      let g = Math.max(0, Math.min(255, (298 * c - 100 * d - 208 * e + 128) >> 8));
-      let b = Math.max(0, Math.min(255, (298 * c + 516 * d + 128) >> 8));
-      return [r, g, b];
-    }
-    function render() {
-      const w = +document.getElementById('w').value, h = +document.getElementById('h').value;
-      const fmt = document.getElementById('fmt').value;
-      const clean = document.getElementById('hex').value.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
-      const bytes = new Uint8Array(clean.match(/.{1,2}/g).map(b => parseInt(b, 16)));
-      const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-      cv.width = w; cv.height = h;
-      const img = ctx.createImageData(w, h);
+    function yuvHexToRgb(hexStr) {
+      const clean = hexStr.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+      if (clean.length < 6) return null;
+      const y = parseInt(clean.slice(0, 2), 16);
+      const u = parseInt(clean.slice(2, 4), 16);
+      const v = parseInt(clean.slice(4, 6), 16);
 
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          let Y=0, U=128, V=128, idx = y * w + x;
-          if (fmt === 'yuv444') {
-            Y = bytes[idx*3]; U = bytes[idx*3+1]; V = bytes[idx*3+2];
-          } else if (fmt === 'yuyv') {
-            let base = (idx >> 1) * 4;
-            Y = (x % 2 === 0) ? bytes[base] : bytes[base+2];
-            U = bytes[base+1]; V = bytes[base+3];
-          } else if (fmt === 'i420') {
-            let uvIdx = (y >> 1) * (w >> 1) + (x >> 1);
-            Y = bytes[idx];
-            U = bytes[w*h + uvIdx];
-            V = bytes[w*h + (w*h >> 2) + uvIdx];
-          }
-          const [r, g, b] = yuv2rgb(Y, U, V);
-          img.data.set([r, g, b, 255], idx * 4);
+      // BT.601 Limited Range (16-235)
+      const c = y - 16, d = u - 128, e = v - 128;
+      const r = Math.max(0, Math.min(255, (298 * c + 409 * e + 128) >> 8));
+      const g = Math.max(0, Math.min(255, (298 * c - 100 * d - 208 * e + 128) >> 8));
+      const b = Math.max(0, Math.min(255, (298 * c + 516 * d + 128) >> 8));
+      return { y, u, v, r, g, b, hex: `${clean.slice(0,2)} ${clean.slice(2,4)} ${clean.slice(4,6)}`.toUpperCase() };
+    }
+
+    function render() {
+      for (let i = 1; i <= 3; i++) {
+        const val = document.getElementById('c' + i).value;
+        const panel = document.getElementById('p' + i);
+        const label = document.getElementById('t' + i);
+        const res = yuvHexToRgb(val);
+
+        if (res) {
+          panel.style.backgroundColor = `rgb(${res.r}, ${res.g}, ${res.b})`;
+          label.innerHTML = `YUV Hex: ${res.hex}`;
+        } else {
+          panel.style.backgroundColor = '#333';
+          label.innerHTML = '請輸入 3 Bytes Hex<br>(例如: EB 80 80)';
         }
       }
-      ctx.putImageData(img, 0, 0);
     }
+    window.onload = render;
   </script>
 </body>
 </html>
