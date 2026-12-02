@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>YUV Hex Picture Generator</title></head>
+<body style="font-family: sans-serif; padding: 20px;">
+  <h3>YUV Hex 圖片產生器 (BT.601)</h3>
+  寬度: <input type="number" id="w" value="4" style="width:60px">
+  高度: <input type="number" id="h" value="4" style="width:60px">
+  格式: 
+  <select id="fmt">
+    <option value="yuv444">YUV444 (Packed: Y U V)</option>
+    <option value="yuyv">YUYV / YUY2 (4:2:2)</option>
+    <option value="i420">I420 / YUV420p (Planar)</option>
+  </select>
+  <button onclick="render()">產生圖片</button><br><br>
+  <textarea id="hex" rows="6" cols="60" placeholder="貼上 YUV Hex，例如: EB 80 80 51 5A F0 ..."></textarea><br><br>
+  <canvas id="cv" style="border:1px solid #000; width: 256px; height: 256px; image-rendering: pixelated;"></canvas>
+
+  <script>
+    function yuv2rgb(y, u, v) {
+      let c = y - 16, d = u - 128, e = v - 128;
+      let r = Math.max(0, Math.min(255, (298 * c + 409 * e + 128) >> 8));
+      let g = Math.max(0, Math.min(255, (298 * c - 100 * d - 208 * e + 128) >> 8));
+      let b = Math.max(0, Math.min(255, (298 * c + 516 * d + 128) >> 8));
+      return [r, g, b];
+    }
+    function render() {
+      const w = +document.getElementById('w').value, h = +document.getElementById('h').value;
+      const fmt = document.getElementById('fmt').value;
+      const clean = document.getElementById('hex').value.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+      const bytes = new Uint8Array(clean.match(/.{1,2}/g).map(b => parseInt(b, 16)));
+      const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+      cv.width = w; cv.height = h;
+      const img = ctx.createImageData(w, h);
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let Y=0, U=128, V=128, idx = y * w + x;
+          if (fmt === 'yuv444') {
+            Y = bytes[idx*3]; U = bytes[idx*3+1]; V = bytes[idx*3+2];
+          } else if (fmt === 'yuyv') {
+            let base = (idx >> 1) * 4;
+            Y = (x % 2 === 0) ? bytes[base] : bytes[base+2];
+            U = bytes[base+1]; V = bytes[base+3];
+          } else if (fmt === 'i420') {
+            let uvIdx = (y >> 1) * (w >> 1) + (x >> 1);
+            Y = bytes[idx];
+            U = bytes[w*h + uvIdx];
+            V = bytes[w*h + (w*h >> 2) + uvIdx];
+          }
+          const [r, g, b] = yuv2rgb(Y, U, V);
+          img.data.set([r, g, b, 255], idx * 4);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+  </script>
+</body>
+</html>
